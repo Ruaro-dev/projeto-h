@@ -28,7 +28,7 @@ const CHARS = {
 };
 
 // Nivel de IA (0-20) por noite: [tambor, lanterna, ventoinha, michel]
-const AI = [[1,1,0,0],[3,4,1,0],[6,5,3,1],[8,8,6,3],[11,12,8,5],[16,17,15,10]];
+const AI = [[1,1,0,0],[3,4,1,0],[13,0,0,10],[8,8,6,3],[11,12,8,5],[16,17,15,10]];
 const HOUR_SECONDS = 80;          // duracao de cada hora do jogo
 const MOVE_INTERVAL = { tambor: 5.0, lanterna: 4.97, ventoinha: 5.01, michel: 3.02 };
 
@@ -57,7 +57,7 @@ const MAP_LINKS = [['palco','salao'],['salao','oficina'],['salao','corrO'],['cor
 const MSGS = [
   'Alô? Bem-vindo ao turno da noite na Brinquedoteca Corda & Cia. Os bonecos grandes da vitrine andam sozinhos à noite - "modo manutenção", dizem. Olhe as câmeras, feche as portas se alguém chegar perto e economize energia: o gerador só aguenta até as 6. Boa sorte.',
   'Oi de novo. O Alex e o Samuel estão mais agitados. Acenda as luzes das portas para ver quem está ali. Se tiver alguém, feche a porta. E não passe muito tempo sem espiar o Depósito...',
-  'Noite três. O Ruaro fica atrás da cortina do Depósito. Quanto menos você olha as câmeras, mais ele se anima. Se ele sair correndo pelo Corredor Oeste, feche a porta da esquerda. Rápido.',
+  'Noite especial. Hoje só o Alex e o Michel estão ligados... e estão bem mais rápidos que o normal. O Alex vem pela esquerda. O Michel anda quando você abaixa as câmeras e entra pela direita. Não confie em nada.',
   'Se ouvir batidas na porta, é bom sinal: ele não entrou. Mas cada batida gasta energia. Eu... preciso desligar, tem alguém na-',
   '(estática) ... ... ...',
   'Noite extra. Ninguém deveria estar aqui. Boa sorte.'
@@ -65,13 +65,16 @@ const MSGS = [
 
 // Imagens carregadas (personagens com foto em vez de desenho)
 const IMG = {};
-for (const id in CHARS) for (const k of ['img', 'imgPorta']) for (const v of ['', '2']) { // v '2' = versao da noite 2 (ex: alex2)
-  const nome = CHARS[id][k] && (v ? CHARS[id][k].replace(/(_porta)?$/, '2$1') : CHARS[id][k]);
+for (const id in CHARS) for (const k of ['img', 'imgPorta']) for (const v of ['', '2', '3']) { // versoes das noites 2 e 3 (ex: alex2, alex3)
+  const nome = CHARS[id][k] && (v ? CHARS[id][k].replace(/(_porta)?$/, v + '$1') : CHARS[id][k]);
   if (nome && typeof IMAGENS !== 'undefined' && IMAGENS[nome]) { IMG[id + k + v] = new Image(); IMG[id + k + v].src = IMAGENS[nome]; }
 }
+// qual versao das imagens usar: na capa alterna noite 1 -> 2 -> 3 a cada 6s
+const ver = () => state === 'menu' ? ['', '2', '3'][Math.floor(now() / 6) % 3] : G && G.night === 2 ? '2' : G && G.night === 3 ? '3' : '';
+const nightName = n => n === 6 ? 'Noite Extra' : n === 3 ? 'Noite Especial' : 'Noite ' + n;
+const absent = id => ver() === '3' && (id === 'lanterna' || id === 'ventoinha'); // noite 3 especial: so Alex e Michel
 const pic = (id, k = 'img') => {
-  const v2 = state === 'menu' ? Math.floor(now() / 6) % 2 === 1 : G && G.night === 2; // na capa alterna a cada 6s
-  const im = (v2 && IMG[id + k + '2']) || IMG[id + k];
+  const v = ver(), im = (v && IMG[id + k + v]) || IMG[id + k];
   return im && im.complete && im.naturalWidth ? im : null;
 };
 
@@ -236,7 +239,7 @@ function updatePlay(dt) {
   if (hour > P.hour) {
     P.hour = hour;
     if (hour === 2) P.ai.tambor++;
-    if (hour === 3 || hour === 4) { P.ai.tambor++; P.ai.lanterna++; P.ai.ventoinha++; }
+    if (hour === 3 || hour === 4) { P.ai.tambor++; if (P.night === 3) P.ai.michel++; else { P.ai.lanterna++; P.ai.ventoinha++; } }
   }
   if (P.t > 45) P.msg = false;
 
@@ -298,7 +301,7 @@ function updatePlay(dt) {
     m.timer += dt;
     if (m.timer >= MOVE_INTERVAL.michel) {
       m.timer -= MOVE_INTERVAL.michel;
-      const othersLeft = P.tambor.room !== 'palco' && P.lanterna.room !== 'palco';
+      const othersLeft = P.tambor.room !== 'palco' && (P.lanterna.room !== 'palco' || absent('lanterna'));
       if (m.room === 'cantoL') {
         if (P.doorR) { if (roll(P.ai.michel)) { setRoom('michel', 'corrL'); S.laugh(); } }
         else if (P.camUp && P.cam !== 'cantoL') { m.inside = true; m.insideT = 0; m.room = 'escritorio'; S.laugh(); }
@@ -401,6 +404,7 @@ function staticNoise(alpha) {
 
 // Personagens desenhados por codigo. Origem = centro dos pes, altura ~400 * s
 function drawChar(id, x, y, s, o = {}) {
+  if (absent(id)) return;
   const t = now(), C = CHARS[id], open = o.open ? 1 : 0;
   g.save(); g.translate(x, y); g.scale(s, s); g.lineCap = 'round';
   const im = pic(id);
@@ -472,7 +476,7 @@ function drawOffice() {
   // cartazes
   g.fillStyle = '#d8cfb4'; g.fillRect(520, 110, 200, 260); g.fillRect(960, 130, 190, 230);
   drawChar('tambor', 620, 340, .48); text('SORRIA!', 620, 140, 26, '#8a1f1a', 'center');
-  drawChar('lanterna', 1055, 340, .42); text('DIVIRTA-SE', 1055, 160, 22, '#5a3a1a', 'center');
+  drawChar(absent('lanterna') ? 'michel' : 'lanterna', 1055, 340, .42); text('DIVIRTA-SE', 1055, 160, 22, '#5a3a1a', 'center');
   doorway('L', 80); doorway('R', 1400);
   // mesa
   g.fillStyle = '#3a2d22'; g.fillRect(560, 470, 640, 50); g.fillStyle = '#2a2018'; g.fillRect(580, 520, 600, 200);
@@ -597,7 +601,7 @@ function drawRoom(r) {
     g.fillStyle = '#4a2a5a';
     const open = [0, 60, 160, 260][st];
     g.fillRect(380, 120, 260 - open, 520); g.fillRect(640 + open, 120, 260 - open, 520);
-    if (st === 0) { g.fillStyle = CHARS.ventoinha.olhos; circle(630, 330, 4); circle(652, 330, 4); }
+    if (st === 0 && !absent('ventoinha')) { g.fillStyle = CHARS.ventoinha.olhos; circle(630, 330, 4); circle(652, 330, 4); }
     if (st === 3) { g.fillStyle = '#d8cfb4'; g.fillRect(500, 300, 280, 70); text('FORA DE SERVIÇO', 640, 345, 22, '#8a1f1a', 'center'); }
     g.fillStyle = '#d8cfb4'; g.fillRect(560, 70, 160, 40); text('DEPÓSITO', 640, 98, 20, '#333', 'center');
   } else if (r === 'banheiros') {
@@ -661,7 +665,7 @@ function drawHUD() {
   // relogio
   box(W - 196, 20, 176, 86);
   text((P.hour === 0 ? 12 : P.hour) + ' AM', W - 36, 66, 40, '#fff', 'right');
-  text(P.night === 6 ? 'Noite Extra' : 'Noite ' + P.night, W - 36, 92, 17, '#aaa', 'right');
+  text(nightName(P.night), W - 36, 92, 17, P.night === 3 ? '#e8382c' : '#aaa', 'right');
   // energia: bateria + uso
   const pw = Math.max(0, P.power), pc = pw > 50 ? '#4cd964' : pw > 20 ? '#ffcc00' : '#ff3b30';
   box(20, 604, 300, 100);
@@ -691,7 +695,7 @@ const BTN = (label, act, x, y, w = 420, h = 52, center = false) => ({ label, act
 function menuButtons() {
   const b = [
     BTN('Novo Jogo', () => { SAVE.night = 1; writeSave(); newNight(1); }, 80, 360),
-    BTN('Continuar - Noite ' + SAVE.night, () => newNight(SAVE.night), 80, 424)
+    BTN('Continuar - ' + nightName(SAVE.night), () => newNight(SAVE.night), 80, 424)
   ];
   if (SAVE.beat5) b.push(BTN('★ Noite Extra', () => newNight(6), 80, 488));
   return b;
@@ -721,10 +725,11 @@ function drawMenu() {
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
   // os 4 bonecos na capa: dois atras (menores) e dois na frente; de vez em quando um treme
   const twitch = Math.floor(now() * 2) % 4;
-  [['ventoinha', 720, 790, 1.2], ['michel', 1180, 790, 1.2], ['tambor', 880, 830, 1.32], ['lanterna', 1030, 830, 1.32]].forEach(([id, x, y, sc], i) => {
+  (ver() === '3' ? [['michel', 1100, 830, 1.32], ['tambor', 860, 830, 1.32]] // noite especial: so os dois
+    : [['ventoinha', 720, 790, 1.2], ['michel', 1180, 790, 1.2], ['tambor', 880, 830, 1.32], ['lanterna', 1030, 830, 1.32]]).forEach(([id, x, y, sc], i) => {
     const tw = i === twitch && Math.random() < .08 ? rnd(-12, 12) : 0;
     drawChar(id, x + tw, y, sc, { open: Math.random() < .03 });
-    if (i === 1) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, 0, W, H); } // escurece os de tras
+    if (i === 1 && ver() !== '3') { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, 0, W, H); } // escurece os de tras
   });
   const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(.3, 'rgba(0,0,0,.95)'); gr.addColorStop(.55, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,.1)');
   g.fillStyle = gr; g.fillRect(0, 0, W, H);
@@ -765,7 +770,7 @@ function draw() {
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   if (state === 'menu') drawMenu();
   else if (state === 'intro') {
-    drawCentered([['12:00 AM', 64], [G.night === 6 ? 'Noite Extra' : 'Noite ' + G.night, 36, '#ccc']]);
+    drawCentered([['12:00 AM', 64], [nightName(G.night), 36, G.night === 3 ? '#e8382c' : '#ccc']].concat(G.night === 3 ? [['só dois deles. bem mais rápidos.', 20, '#888']] : []));
     g.fillStyle = 'rgba(0,0,0,' + Math.max(0, 1 - stateT * 1.5, stateT - 2) + ')'; g.fillRect(0, 0, W, H); // fade
   } else if (state === 'play') drawPlay();
   else if (state === 'pause') {
@@ -790,7 +795,7 @@ function draw() {
     drawCentered([[(k < 1 ? '5' : '6') + ' AM', 96, '#fff']]);
     if (k >= 1) {
       text('Turno concluído!', W / 2, H / 2 + 70, 28, '#9c9', 'center');
-      const next = G.night < 5 ? 'Noite ' + (G.night + 1) + ' liberada' : G.night === 5 ? '★ Noite Extra liberada!' : 'Você sobreviveu a tudo.';
+      const next = G.night < 5 ? nightName(G.night + 1) + ' liberada' : G.night === 5 ? '★ Noite Extra liberada!' : 'Você sobreviveu a tudo.';
       text(next, W / 2, H / 2 + 110, 20, '#aaa', 'center');
     }
   }

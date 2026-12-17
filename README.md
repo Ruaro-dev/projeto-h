@@ -23,6 +23,8 @@ Abra `index.html` no navegador para jogar. Não precisa instalar nada.
 | Ruaro | Fica no Depósito (CAM 04). Avança quando você não olha as câmeras e depois corre pelo Corredor Oeste |
 | Michel | Só sai da vitrine depois dos outros dois e só anda com as câmeras abaixadas (dá uma risada a cada passo). Vai pelo lado leste até o Canto Leste e entra pela porta direita se ela estiver aberta enquanto você olha outra câmera. Quando a energia acaba, a cabeça dele aparece piscando na porta esquerda |
 
+**Noite 3 (especial):** só o Alex e o Michel estão ligados, com visual novo e bem mais rápidos.
+
 Portas, luzes e câmeras gastam energia. Se um boneco entrar enquanto a porta está aberta, os botões daquele lado param de funcionar e ele ataca quando você abaixar as câmeras.
 
 ## Personalizar
@@ -32,4 +34,4 @@ No começo do `index.html`:
 - `PATHS`: caminho de cada personagem pelas salas
 - `HOUR_SECONDS`: duração de cada hora
 - `drawChar`: o desenho de cada personagem
-- Imagens da noite 2: em `personagens.js`, com o mesmo nome + `2` (ex: `alex2`, `alex2_porta`)
+- Imagens das noites 2 e 3: em `personagens.js`, com o mesmo nome + `2` ou `3` (ex: `alex2`, `alex3_porta`)
