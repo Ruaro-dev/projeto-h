@@ -10,6 +10,10 @@ Abra `index.html` no navegador para jogar. Não precisa instalar nada.
 - **Espaço** ou a barra de baixo: subir e descer as câmeras
 - **1 a 0**: escolher a câmera (ou clicar no mapa)
 - Mouse nas bordas da tela: olhar para os lados
+- **Esc / P**: pausar (o jogo também pausa sozinho se você trocar de aba)
+- **M**: ligar/desligar o som
+- **F**: tela cheia
+- Funciona com toque: toque nos botões e segure o dedo nas bordas para olhar para os lados
 
 ## Personagens
 | Nome | Comportamento |
