@@ -715,9 +715,14 @@ function resume() { if (state === 'pause') { state = 'play'; if (S.ctx) S.ctx.re
 
 function drawMenu() {
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-  const tw = Math.random() < .05 ? rnd(-12, 12) : 0;
-  drawChar(Math.floor(now() / 6) % 2 ? 'lanterna' : 'tambor', 950 + tw, 900, 1.7, { open: Math.random() < .03 });
-  const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(.3, 'rgba(0,0,0,.95)'); gr.addColorStop(1, 'rgba(0,0,0,.2)');
+  // os 4 bonecos na capa: dois atras (menores) e dois na frente; de vez em quando um treme
+  const twitch = Math.floor(now() * 2) % 4;
+  [['ventoinha', 720, 790, 1.2], ['michel', 1180, 790, 1.2], ['tambor', 880, 830, 1.32], ['lanterna', 1030, 830, 1.32]].forEach(([id, x, y, sc], i) => {
+    const tw = i === twitch && Math.random() < .08 ? rnd(-12, 12) : 0;
+    drawChar(id, x + tw, y, sc, { open: Math.random() < .03 });
+    if (i === 1) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, 0, W, H); } // escurece os de tras
+  });
+  const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(.3, 'rgba(0,0,0,.95)'); gr.addColorStop(.55, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,.1)');
   g.fillStyle = gr; g.fillRect(0, 0, W, H);
   staticNoise(Math.random() < .05 ? .35 : .1);
   g.drawImage(scan, 0, 0);
