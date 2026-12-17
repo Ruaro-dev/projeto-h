@@ -4,6 +4,8 @@ Jogo de sobrevivência no navegador: aguente da meia-noite às 6h no escritório
 
 Abra `index.html` no navegador para jogar. Não precisa instalar nada.
 
+São 3 noites: Noite 1, Noite 2 e a Noite Especial. No menu, **Escolher Noite** deixa jogar qualquer uma e mostra os animatronics dela antes de começar.
+
 ## Controles
 - **Q / E**: abrir e fechar as portas da esquerda e da direita
 - **A / D** (segurar): acender a luz da porta

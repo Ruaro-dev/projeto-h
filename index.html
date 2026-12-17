@@ -14,7 +14,7 @@ canvas{display:block;margin:0 auto;cursor:default;touch-action:none;user-select:
 <script src="personagens.js"></script>
 <script>
 // =====================================================================
-//  TURNO DA MEIA-NOITE  -  jogo de sobrevivencia em 5 noites (+ noite extra)
+//  TURNO DA MEIA-NOITE  -  jogo de sobrevivencia em 3 noites (a 3a e especial)
 //  Tudo em um arquivo. Personagens e regras ficam nas tabelas logo abaixo.
 // =====================================================================
 
@@ -70,7 +70,8 @@ for (const id in CHARS) for (const k of ['img', 'imgPorta']) for (const v of [''
   if (nome && typeof IMAGENS !== 'undefined' && IMAGENS[nome]) { IMG[id + k + v] = new Image(); IMG[id + k + v].src = IMAGENS[nome]; }
 }
 // qual versao das imagens usar: na capa alterna noite 1 -> 2 -> 3 a cada 6s
-const ver = () => state === 'menu' ? ['', '2', '3'][Math.floor(now() / 6) % 3] : G && G.night === 2 ? '2' : G && G.night === 3 ? '3' : '';
+const vOf = n => n === 2 ? '2' : n === 3 ? '3' : '';
+const ver = () => state === 'menu' ? ['', '2', '3'][Math.floor(now() / 6) % 3] : state === 'select' ? vOf(selNight) : vOf(G && G.night);
 const nightName = n => n === 6 ? 'Noite Extra' : n === 3 ? 'Noite Especial' : 'Noite ' + n;
 const absent = id => ver() === '3' && (id === 'lanterna' || id === 'ventoinha'); // noite 3 especial: so Alex e Michel
 const pic = (id, k = 'img') => {
@@ -158,7 +159,7 @@ const S = {
 };
 
 // ---------- ESTADO ----------
-let state = 'menu', stateT = 0, G = null;
+let state = 'menu', stateT = 0, G = null, selNight = 0; // selNight: noite marcada na tela de escolha (0 = nenhuma)
 const mouse = { x: W / 2, y: H / 2 };
 
 function newNight(n) {
@@ -217,8 +218,8 @@ function jumpscare(id) {
 
 function win() {
   state = 'win'; stateT = 0; S.stopAmb(); S.chime();
-  if (G.night < 5) SAVE.night = Math.max(SAVE.night, G.night + 1);
-  if (G.night === 5) SAVE.beat5 = true;
+  if (G.night < 3) SAVE.night = Math.max(SAVE.night, G.night + 1);
+  if (G.night === 3) SAVE.beat5 = true; // beat5 = zerou o jogo (nome antigo mantido para nao perder saves)
   writeSave();
 }
 
@@ -385,7 +386,7 @@ function box(x, y, w, h, r = 10, fill = 'rgba(8,8,12,.88)', stroke = 'rgba(255,2
 }
 // botao de menu/tela: destaca com o mouse em cima
 function button(b, size = 26) {
-  const on = hit(b);
+  const on = hit(b) || b.sel || (b.hot && now() % 1 < .5);
   box(b.x, b.y, b.w, b.h, 8, on ? 'rgba(170,30,30,.55)' : 'rgba(20,20,26,.7)', on ? '#e04a3a' : 'rgba(255,255,255,.18)');
   text(b.label, b.x + (b.center ? b.w / 2 : 22), b.y + b.h / 2 + size * .36, size, on ? '#fff' : '#ddd', b.center ? 'center' : 'left');
 }
@@ -695,9 +696,15 @@ const BTN = (label, act, x, y, w = 420, h = 52, center = false) => ({ label, act
 function menuButtons() {
   const b = [
     BTN('Novo Jogo', () => { SAVE.night = 1; writeSave(); newNight(1); }, 80, 360),
-    BTN('Continuar - ' + nightName(SAVE.night), () => newNight(SAVE.night), 80, 424)
+    BTN('Continuar - ' + nightName(Math.min(SAVE.night, 3)), () => newNight(Math.min(SAVE.night, 3)), 80, 424),
+    BTN('Escolher Noite', () => { state = 'select'; selNight = 0; }, 80, 488)
   ];
-  if (SAVE.beat5) b.push(BTN('★ Noite Extra', () => newNight(6), 80, 488));
+  return b;
+}
+function selectButtons() {
+  const b = [1, 2, 3].map((n, i) => Object.assign(BTN(nightName(n), () => { selNight = n; S.blip(); }, 80, 230 + i * 64), { sel: selNight === n }));
+  if (selNight) b.push(Object.assign(BTN('▶ Jogar', () => newNight(selNight), 80, 460, 200), { hot: true }));
+  b.push(BTN('Voltar', toMenu, selNight ? 300 : 80, 460, 200));
   return b;
 }
 function pauseButtons() {
@@ -721,9 +728,8 @@ function pause() {
 }
 function resume() { if (state === 'pause') { state = 'play'; if (S.ctx) S.ctx.resume(); } }
 
-function drawMenu() {
-  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-  // os 4 bonecos na capa: dois atras (menores) e dois na frente; de vez em quando um treme
+// os bonecos da noite atual (ver()): dois atras (menores) e dois na frente; de vez em quando um treme
+function drawLineup() {
   const twitch = Math.floor(now() * 2) % 4;
   (ver() === '3' ? [['michel', 1100, 830, 1.32], ['tambor', 860, 830, 1.32]] // noite especial: so os dois
     : [['ventoinha', 720, 790, 1.2], ['michel', 1180, 790, 1.2], ['tambor', 880, 830, 1.32], ['lanterna', 1030, 830, 1.32]]).forEach(([id, x, y, sc], i) => {
@@ -731,6 +737,21 @@ function drawMenu() {
     drawChar(id, x + tw, y, sc, { open: Math.random() < .03 });
     if (i === 1 && ver() !== '3') { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, 0, W, H); } // escurece os de tras
   });
+}
+function drawSelect() {
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  if (selNight) drawLineup();
+  const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(.3, 'rgba(0,0,0,.95)'); gr.addColorStop(.55, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,.1)');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  staticNoise(Math.random() < .05 ? .3 : .1); g.drawImage(scan, 0, 0);
+  text('ESCOLHA A NOITE', 80, 160, 48);
+  text(selNight ? 'Quem estará lá: ' + ['tambor', 'lanterna', 'ventoinha', 'michel'].filter(id => !absent(id)).map(id => CHARS[id].nome).join(', ') : 'Clique numa noite para ver os animatronics', 84, 200, 18, '#999');
+  for (const b of selectButtons()) button(b);
+  text('ESC  voltar', 84, 680, 16, '#666');
+}
+function drawMenu() {
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  drawLineup();
   const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(.3, 'rgba(0,0,0,.95)'); gr.addColorStop(.55, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,.1)');
   g.fillStyle = gr; g.fillRect(0, 0, W, H);
   staticNoise(now() % 6 < .35 ? .7 : Math.random() < .05 ? .35 : .1); // chiado forte na troca de imagens
@@ -740,7 +761,7 @@ function drawMenu() {
   text('MEIA-NOITE', 80, 236, 72, Math.random() < .02 ? '#fff' : '#e8382c'); g.restore();
   text('Brinquedoteca Corda & Cia', 84, 280, 20, '#999');
   let stars = '';
-  for (let i = 1; i <= 5; i++) stars += i < SAVE.night || SAVE.beat5 ? '★' : '☆';
+  for (let i = 1; i <= 3; i++) stars += i < SAVE.night || SAVE.beat5 ? '★' : '☆';
   text(stars, 84, 324, 28, '#c9a227');
   for (const b of menuButtons()) button(b);
   box(70, 596, 760, 100, 10, 'rgba(0,0,0,.55)');
@@ -769,6 +790,7 @@ function drawPlay() {
 function draw() {
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   if (state === 'menu') drawMenu();
+  else if (state === 'select') drawSelect();
   else if (state === 'intro') {
     drawCentered([['12:00 AM', 64], [nightName(G.night), 36, G.night === 3 ? '#e8382c' : '#ccc']].concat(G.night === 3 ? [['só dois deles. bem mais rápidos.', 20, '#888']] : []));
     g.fillStyle = 'rgba(0,0,0,' + Math.max(0, 1 - stateT * 1.5, stateT - 2) + ')'; g.fillRect(0, 0, W, H); // fade
@@ -795,7 +817,7 @@ function draw() {
     drawCentered([[(k < 1 ? '5' : '6') + ' AM', 96, '#fff']]);
     if (k >= 1) {
       text('Turno concluído!', W / 2, H / 2 + 70, 28, '#9c9', 'center');
-      const next = G.night < 5 ? nightName(G.night + 1) + ' liberada' : G.night === 5 ? '★ Noite Extra liberada!' : 'Você sobreviveu a tudo.';
+      const next = G.night < 3 ? nightName(G.night + 1) + ' liberada' : 'Você sobreviveu a todas as noites!';
       text(next, W / 2, H / 2 + 110, 20, '#aaa', 'center');
     }
   }
@@ -812,6 +834,7 @@ requestAnimationFrame(frame);
 // o que pode ser clicado agora (o primeiro que acertar ganha)
 function targets() {
   if (state === 'menu') return menuButtons();
+  if (state === 'select') return selectButtons();
   if (state === 'pause') return pauseButtons();
   if (state === 'gameover') return stateT > 1.5 ? overButtons() : [];
   if (state !== 'play' || G.powerOut) return [];
@@ -851,6 +874,7 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'm') { S.toggleMute(); return; }
   if (k === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); return; }
+  if (k === 'escape' && state === 'select') { toMenu(); return; }
   if (k === 'escape' || k === 'p') { if (state === 'play') pause(); else if (state === 'pause') resume(); return; }
   if (state !== 'play') return;
   if (k === 'q') toggleDoor('L');
