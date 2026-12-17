@@ -11,6 +11,7 @@ canvas{display:block;margin:0 auto;cursor:default}
 </head>
 <body>
 <canvas id="c" width="1280" height="720"></canvas>
+<script src="personagens.js"></script>
 <script>
 // =====================================================================
 //  TURNO DA MEIA-NOITE  -  jogo de sobrevivencia em 5 noites (+ noite extra)
@@ -19,21 +20,23 @@ canvas{display:block;margin:0 auto;cursor:default}
 
 // ---------- PERSONAGENS (edite nomes e cores aqui) ----------
 const CHARS = {
-  tambor:    { nome: 'Tambor',    cor: '#b8322a', olhos: '#fff6a0' }, // vem pela porta ESQUERDA
-  lanterna:  { nome: 'Lanterna',  cor: '#d9a62a', olhos: '#ffffff' }, // vem pela porta DIREITA
-  ventoinha: { nome: 'Ventoinha', cor: '#3a6fb5', olhos: '#ff4040' }, // fica no Deposito e corre ate a porta ESQUERDA
-  relogio:   { nome: 'Relogio',   cor: '#5a3a22', olhos: '#a0ffff' }  // aparece quando a energia acaba
+  // img / imgPorta: nomes em IMAGENS (personagens.js). rosto: altura do rosto na imagem (0 = topo, 1 = pes), usada no susto
+  tambor:    { nome: 'Alex',      cor: '#b8322a', olhos: '#fff6a0', img: 'alex', imgPorta: 'alex_porta', rosto: .18 }, // vem pela porta ESQUERDA
+  lanterna:  { nome: 'Samuel',    cor: '#d9a62a', olhos: '#ffffff', img: 'samuel', imgPorta: 'samuel_porta', rosto: .14 }, // vem pela porta DIREITA
+  ventoinha: { nome: 'Ruaro',     cor: '#3a6fb5', olhos: '#ff4040', img: 'ruaro', rosto: .16 }, // fica no Deposito e corre ate a porta ESQUERDA
+  michel:    { nome: 'Michel',    cor: '#8a4a1c', olhos: '#ffffff', img: 'michel', imgPorta: 'michel_porta', rosto: .17 } // vitrine -> lado leste; aparece piscando quando a energia acaba
 };
 
-// Nivel de IA (0-20) por noite: [tambor, lanterna, ventoinha]
-const AI = [[1,1,0],[3,4,1],[6,5,3],[8,8,6],[11,12,8],[16,17,15]];
+// Nivel de IA (0-20) por noite: [tambor, lanterna, ventoinha, michel]
+const AI = [[1,1,0,0],[3,4,1,0],[6,5,3,1],[8,8,6,3],[11,12,8,5],[16,17,15,10]];
 const HOUR_SECONDS = 80;          // duracao de cada hora do jogo
-const MOVE_INTERVAL = { tambor: 5.0, lanterna: 4.97, ventoinha: 5.01 };
+const MOVE_INTERVAL = { tambor: 5.0, lanterna: 4.97, ventoinha: 5.01, michel: 3.02 };
 
 // Caminhos possiveis de cada personagem (sala -> proximas salas)
 const PATHS = {
   tambor:   { palco:['salao'], salao:['oficina','corrO'], oficina:['salao','corrO'], corrO:['cantoO','salao'], cantoO:['portaE','corrO'] },
-  lanterna: { palco:['salao'], salao:['banheiros','cozinha'], banheiros:['cozinha','corrL'], cozinha:['corrL','banheiros'], corrL:['cantoL','cozinha'], cantoL:['portaD','corrL'] }
+  lanterna: { palco:['salao'], salao:['banheiros','cozinha'], banheiros:['cozinha','corrL'], cozinha:['corrL','banheiros'], corrL:['cantoL','cozinha'], cantoL:['portaD','corrL'] },
+  michel:   { palco:'salao', salao:'banheiros', banheiros:'cozinha', cozinha:'corrL', corrL:'cantoL' } // caminho fixo, um passo por vez
 };
 
 const ROOMS = {
@@ -53,12 +56,20 @@ const MAP_LINKS = [['palco','salao'],['salao','oficina'],['salao','corrO'],['cor
 
 const MSGS = [
   'Alo? Bem-vindo ao turno da noite na Brinquedoteca Corda & Cia. Os bonecos grandes da vitrine andam sozinhos a noite - "modo manutencao", dizem. Olhe as cameras, feche as portas se alguem chegar perto e economize energia: o gerador so aguenta ate as 6. Boa sorte.',
-  'Oi de novo. O Tambor e a Lanterna estao mais agitados. Acenda as luzes das portas para ver quem esta ali. Se tiver alguem, feche a porta. E nao passe muito tempo sem espiar o Deposito...',
-  'Noite tres. A Ventoinha fica atras da cortina do Deposito. Quanto menos voce olha as cameras, mais ela se anima. Se ela sair correndo pelo Corredor Oeste, feche a porta da esquerda. Rapido.',
-  'Se ouvir batidas na porta, e bom sinal: ela nao entrou. Mas cada batida gasta energia. Eu... preciso desligar, tem alguem na-',
+  'Oi de novo. O Alex e o Samuel estao mais agitados. Acenda as luzes das portas para ver quem esta ali. Se tiver alguem, feche a porta. E nao passe muito tempo sem espiar o Deposito...',
+  'Noite tres. O Ruaro fica atras da cortina do Deposito. Quanto menos voce olha as cameras, mais ele se anima. Se ele sair correndo pelo Corredor Oeste, feche a porta da esquerda. Rapido.',
+  'Se ouvir batidas na porta, e bom sinal: ele nao entrou. Mas cada batida gasta energia. Eu... preciso desligar, tem alguem na-',
   '(estatica) ... ... ...',
   'Noite extra. Ninguem deveria estar aqui. Boa sorte.'
 ];
+
+// Imagens carregadas (personagens com foto em vez de desenho)
+const IMG = {};
+for (const id in CHARS) for (const k of ['img', 'imgPorta']) {
+  const nome = CHARS[id][k];
+  if (nome && typeof IMAGENS !== 'undefined' && IMAGENS[nome]) { IMG[id + k] = new Image(); IMG[id + k].src = IMAGENS[nome]; }
+}
+const pic = (id, k = 'img') => { const im = IMG[id + k]; return im && im.complete && im.naturalWidth ? im : null; };
 
 // ---------- BASE ----------
 const cv = document.getElementById('c'), g = cv.getContext('2d');
@@ -121,6 +132,7 @@ const S = {
   error() { this.tone(150, .15, 'square', .1); },
   clang() { this.tone(rnd(1200, 2000), .3, 'triangle', .08, null, .5); },
   groan() { this.tone(80, 1.4, 'sawtooth', .08, 50); },
+  laugh() { [330, 300, 270, 240].forEach((f, i) => this.tone(f, .14, 'square', .07, f * .8, .6, i * .17)); },
   note() { const n = [523, 587, 659, 784, 880, 1046]; this.tone(n[Math.floor(Math.random() * n.length)], .5, 'sine', .12, null, -.7); },
   startAmb() {
     const c = this.ctx; if (!c || this.amb) return;
@@ -141,7 +153,8 @@ function newNight(n) {
     night: n, t: 0, power: 100, usage: 1, hour: 0,
     doorL: false, doorR: false, doorLAnim: 0, doorRAnim: 0, lightL: false, lightR: false, buzzT: 0,
     camUp: false, camAnim: 0, cam: 'palco', scroll: (OFFICE_W - W) / 2, lastCamUp: false,
-    ai: { tambor: ai[0], lanterna: ai[1], ventoinha: ai[2] },
+    ai: { tambor: ai[0], lanterna: ai[1], ventoinha: ai[2], michel: ai[3] },
+    michel: { room: 'palco', timer: 0, inside: false, insideT: 0, groaned: false },
     tambor: { room: 'palco', timer: 0, inside: false, insideT: 0, groaned: false },
     lanterna: { room: 'palco', timer: 0, inside: false, insideT: 0, groaned: false },
     ventoinha: { stage: 0, timer: 0, lock: 0, running: false, runT: 0, seen: false, bangs: 0 },
@@ -239,12 +252,12 @@ function updatePlay(dt) {
 
   // camera abaixada: quem estiver dentro do escritorio ataca
   if (P.lastCamUp && !P.camUp) {
-    for (const id of ['tambor', 'lanterna']) if (P[id].inside && P[id].insideT > .5) { jumpscare(id); return; }
+    for (const id of ['tambor', 'lanterna', 'michel']) if (P[id].inside && P[id].insideT > .5) { jumpscare(id); return; }
     P.ventoinha.lock = rnd(1, 10);
   }
   P.lastCamUp = P.camUp;
 
-  for (const id of ['tambor', 'lanterna']) {
+  for (const id of ['tambor', 'lanterna', 'michel']) {
     const c = P[id];
     if (c.inside) {
       c.insideT += dt;
@@ -252,6 +265,7 @@ function updatePlay(dt) {
       if (c.insideT > 25) { jumpscare(id); return; }
       continue;
     }
+    if (id === 'michel') continue;
     c.timer += dt;
     if (c.timer < MOVE_INTERVAL[id]) continue;
     c.timer -= MOVE_INTERVAL[id];
@@ -264,6 +278,21 @@ function updatePlay(dt) {
     }
     const opts = PATHS[id][c.room];
     setRoom(id, opts[Math.floor(Math.random() * opts.length)]);
+  }
+
+  // Michel: so anda com as cameras abaixadas e so sai da vitrine depois dos outros dois.
+  // No Canto Leste, entra se a porta direita estiver aberta enquanto voce olha outra camera.
+  const m = P.michel;
+  if (!m.inside) {
+    m.timer += dt;
+    if (m.timer >= MOVE_INTERVAL.michel) {
+      m.timer -= MOVE_INTERVAL.michel;
+      const othersLeft = P.tambor.room !== 'palco' && P.lanterna.room !== 'palco';
+      if (m.room === 'cantoL') {
+        if (P.doorR) { if (roll(P.ai.michel)) { setRoom('michel', 'corrL'); S.laugh(); } }
+        else if (P.camUp && P.cam !== 'cantoL') { m.inside = true; m.insideT = 0; m.room = 'escritorio'; S.laugh(); }
+      } else if (!P.camUp && (m.room !== 'palco' || othersLeft) && roll(P.ai.michel)) { setRoom('michel', PATHS.michel[m.room]); S.laugh(); }
+    }
   }
 
   // Ventoinha
@@ -288,7 +317,7 @@ function updatePlay(dt) {
     }
   }
 
-  // cozinha: sons quando a Lanterna esta la e voce escuta pela camera
+  // cozinha: sons quando o Samuel esta la e voce escuta pela camera
   if (P.camUp && P.cam === 'cozinha' && P.lanterna.room === 'cozinha') {
     P.kitchenT -= dt; if (P.kitchenT <= 0) { S.clang(); P.kitchenT = rnd(.3, 1.2); }
   }
@@ -299,7 +328,7 @@ function startPowerOut() {
   P.power = 0;
   P.powerOut = { phase: 0, t: 0, tick: 0, noteT: 0 };
   P.doorL = P.doorR = P.lightL = P.lightR = P.camUp = false;
-  P.tambor.inside = P.lanterna.inside = false;
+  P.tambor.inside = P.lanterna.inside = P.michel.inside = false;
   S.powerDown(); S.stopAmb();
 }
 function updatePowerOut(dt) {
@@ -310,7 +339,7 @@ function updatePowerOut(dt) {
   if (po.tick >= step) {
     po.tick = 0;
     if (Math.random() < .2 || po.t > 20) {
-      if (po.phase === 2) { jumpscare('relogio'); return; }
+      if (po.phase === 2) { jumpscare('michel'); return; }
       po.phase++; po.t = 0;
     }
   }
@@ -350,6 +379,8 @@ function staticNoise(alpha) {
 function drawChar(id, x, y, s, o = {}) {
   const t = now(), C = CHARS[id], open = o.open ? 1 : 0;
   g.save(); g.translate(x, y); g.scale(s, s); g.lineCap = 'round';
+  const im = pic(id);
+  if (im) { const h = 420, w = h * im.naturalWidth / im.naturalHeight; g.drawImage(im, -w / 2, -h, w, h); g.restore(); return; }
   if (id === 'tambor') {
     g.fillStyle = '#2a2a33'; g.fillRect(-45, -90, 30, 90); g.fillRect(15, -90, 30, 90);
     g.fillStyle = '#111'; g.fillRect(-50, -15, 40, 15); g.fillRect(10, -15, 40, 15);
@@ -401,16 +432,6 @@ function drawChar(id, x, y, s, o = {}) {
     g.fillStyle = '#000'; g.fillRect(-32, -275, 64, 18 + open * 26);
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-32, -275);
     for (let i = 0; i <= 8; i++) g.lineTo(-32 + i * 8, i % 2 ? -265 : -275); g.fill();
-  } else if (id === 'relogio') {
-    g.fillStyle = C.cor; g.fillRect(-62, -420, 124, 420);
-    g.beginPath(); g.moveTo(-70, -420); g.lineTo(0, -470); g.lineTo(70, -420); g.fill();
-    g.fillStyle = '#3a2414'; g.fillRect(-42, -230, 84, 190);
-    g.save(); g.translate(0, -225); g.rotate(Math.sin(t * 3) * .35);
-    g.strokeStyle = '#c9a227'; g.lineWidth = 4; line(0, 0, 0, 140); g.fillStyle = '#c9a227'; circle(0, 145, 16); g.restore();
-    g.fillStyle = '#e9dfc0'; circle(0, -340, 48);
-    g.strokeStyle = '#222'; g.lineWidth = 4; line(0, -340, 0, -372); line(0, -340, 22, -330);
-    if (o.lit !== false) { eye(-18, -350, 9, C.olhos); eye(18, -350, 9, C.olhos); }
-    g.fillStyle = '#222'; g.fillRect(-20, -318, 40, 6 + open * 16);
   }
   g.restore();
 }
@@ -447,7 +468,7 @@ function drawOffice() {
   if (P.powerOut) {
     g.fillStyle = P.powerOut.phase === 2 ? '#000' : 'rgba(0,0,0,.82)'; g.fillRect(0, 0, W, H);
     if (P.powerOut.phase === 1 && Math.sin(t * 9) > 0) {
-      g.save(); g.translate(-Math.round(P.scroll), 0); drawChar('relogio', 190, 640, .95, { lit: true }); g.restore();
+      g.save(); g.translate(-Math.round(P.scroll), 0); drawPeek('michel', 'L', 80); g.restore();
     }
   }
 }
@@ -462,7 +483,7 @@ function doorway(side, x) {
     g.fillStyle = gr; g.fillRect(x, 110, 220, 520);
     g.strokeStyle = '#3a342a'; g.lineWidth = 2;
     for (let i = 0; i < 6; i++) line(x, 470 + i * 30, x + 220, 470 + i * 30);
-    if (here) drawChar(SIDE_CHAR[side], x + 110, 640, .95);
+    if (here && !drawPeek(SIDE_CHAR[side], side, x)) drawChar(SIDE_CHAR[side], x + 110, 640, .95);
   } else { g.fillStyle = '#030303'; g.fillRect(x, 110, 220, 520); }
   const a = side === 'L' ? P.doorLAnim : P.doorRAnim;
   if (a > 0) {
@@ -472,6 +493,15 @@ function doorway(side, x) {
     g.fillStyle = '#c9a227'; g.fillRect(x, 110 + h - 14, 220, 14);
     g.fillStyle = '#111'; for (let i = 0; i < 11; i++) g.fillRect(x + i * 20, 110 + h - 14, 10, 14);
   }
+}
+
+// personagem espiando no vao da porta (imagem 'imgPorta'); devolve false se nao houver imagem
+function drawPeek(id, side, x) {
+  const pp = pic(id, 'imgPorta'); if (!pp) return false;
+  const h = 470, w = h * pp.naturalWidth / pp.naturalHeight;
+  g.save(); g.beginPath(); g.rect(x, 110, 220, 520); g.clip();
+  g.drawImage(pp, side === 'L' ? x + 220 - w * .93 : x - w * .07, 160, w, h); g.restore();
+  return true;
 }
 
 function panel(side, x) {
@@ -539,14 +569,14 @@ function drawRoom(r) {
     text('BRINQUE!', r === 'cantoO' ? 620 : 500, 300, 26, '#8a1f1a', 'center');
   }
   // personagens nesta sala
-  const here = ['tambor', 'lanterna'].filter(id => P[id].room === r);
+  const here = ['tambor', 'lanterna', 'michel'].filter(id => P[id].room === r);
   const cfg = {
     palco: [450, .8], salao: [600, .85], oficina: [620, .9], banheiros: [650, .9],
     corrO: [520, .5], corrL: [520, .5], cantoO: [860, 1.35], cantoL: [860, 1.35]
   }[r];
   if (cfg) here.forEach((id, i) => {
-    const xs = here.length === 2 ? [470, 810] : [r.startsWith('canto') ? 760 : 640];
-    drawChar(id, xs[i], cfg[0], cfg[1]);
+    const x = (r.startsWith('canto') ? 560 : 640) + (i - (here.length - 1) / 2) * 330;
+    drawChar(id, x, cfg[0], cfg[1]);
   });
   if (r === 'corrO' && P.ventoinha.running && P.ventoinha.seen) {
     const k = Math.min(1, (P.ventoinha.runT - 23) / 2);
@@ -565,7 +595,7 @@ function drawCams() {
   staticNoise((P.disrupt[r] || 0) > 0 ? .55 : rnd(.1, .2));
   g.strokeStyle = '#ccc'; g.lineWidth = 3; g.strokeRect(20, 20, W - 40, H - 40);
   if (now() % 1 < .5) { g.fillStyle = '#e22'; circle(60, 60, 10); }
-  text('REC', 80, 70, 24); text('CAM ' + room.n + ' - ' + room.nome, 50, 640, 28);
+  text('REC', 80, 70, 24); text('CAM ' + room.n + ' - ' + room.nome, 50, 610, 28);
   // mapa
   g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(MAP.x - 10, MAP.y - 10, 390, 330);
   g.strokeStyle = '#888'; g.lineWidth = 4;
@@ -641,7 +671,8 @@ function draw() {
     drawHUD();
   } else if (state === 'jumpscare') {
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-    drawChar(G.jumpChar, W / 2 + rnd(-25, 25), H + 260 + rnd(-15, 15), 2.8, { open: true, spin: 40 });
+    const js = 2.8, jy = pic(G.jumpChar) ? H / 2 + (1 - CHARS[G.jumpChar].rosto) * 420 * js : H + 260; // foto: centraliza o rosto
+    drawChar(G.jumpChar, W / 2 + rnd(-25, 25), jy + rnd(-15, 15), js, { open: true, spin: 40 });
     g.fillStyle = 'rgba(120,0,0,.2)'; g.fillRect(0, 0, W, H);
     staticNoise(.15);
   } else if (state === 'gameover') {

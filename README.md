@@ -14,10 +14,10 @@ Abra `index.html` no navegador para jogar. Não precisa instalar nada.
 ## Personagens
 | Nome | Comportamento |
 |---|---|
-| Tambor | Anda pelo lado oeste e chega na porta esquerda |
-| Lanterna | Anda pelo lado leste e chega na porta direita |
-| Ventoinha | Fica no Depósito (CAM 04). Avança quando você não olha as câmeras e depois corre pelo Corredor Oeste |
-| Relógio | Aparece quando a energia acaba |
+| Alex | Anda pelo lado oeste e chega na porta esquerda |
+| Samuel | Anda pelo lado leste (Banheiros e Cozinha, onde faz barulho de panelas) e chega na porta direita |
+| Ruaro | Fica no Depósito (CAM 04). Avança quando você não olha as câmeras e depois corre pelo Corredor Oeste |
+| Michel | Só sai da vitrine depois dos outros dois e só anda com as câmeras abaixadas (dá uma risada a cada passo). Vai pelo lado leste até o Canto Leste e entra pela porta direita se ela estiver aberta enquanto você olha outra câmera. Quando a energia acaba, a cabeça dele aparece piscando na porta esquerda |
 
 Portas, luzes e câmeras gastam energia. Se um boneco entrar enquanto a porta está aberta, os botões daquele lado param de funcionar e ele ataca quando você abaixar as câmeras.
 
