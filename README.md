@@ -32,3 +32,4 @@ No começo do `index.html`:
 - `PATHS`: caminho de cada personagem pelas salas
 - `HOUR_SECONDS`: duração de cada hora
 - `drawChar`: o desenho de cada personagem
+- Imagens da noite 2: em `personagens.js`, com o mesmo nome + `2` (ex: `alex2`, `alex2_porta`)

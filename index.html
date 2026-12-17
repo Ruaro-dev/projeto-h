@@ -65,11 +65,14 @@ const MSGS = [
 
 // Imagens carregadas (personagens com foto em vez de desenho)
 const IMG = {};
-for (const id in CHARS) for (const k of ['img', 'imgPorta']) {
-  const nome = CHARS[id][k];
-  if (nome && typeof IMAGENS !== 'undefined' && IMAGENS[nome]) { IMG[id + k] = new Image(); IMG[id + k].src = IMAGENS[nome]; }
+for (const id in CHARS) for (const k of ['img', 'imgPorta']) for (const v of ['', '2']) { // v '2' = versao da noite 2 (ex: alex2)
+  const nome = CHARS[id][k] && (v ? CHARS[id][k].replace(/(_porta)?$/, '2$1') : CHARS[id][k]);
+  if (nome && typeof IMAGENS !== 'undefined' && IMAGENS[nome]) { IMG[id + k + v] = new Image(); IMG[id + k + v].src = IMAGENS[nome]; }
 }
-const pic = (id, k = 'img') => { const im = IMG[id + k]; return im && im.complete && im.naturalWidth ? im : null; };
+const pic = (id, k = 'img') => {
+  const im = (G && G.night === 2 && state !== 'menu' && IMG[id + k + '2']) || IMG[id + k];
+  return im && im.complete && im.naturalWidth ? im : null;
+};
 
 // ---------- BASE ----------
 const cv = document.getElementById('c'), g = cv.getContext('2d');
